@@ -1,0 +1,43 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { sessionStore, cartStore, menuCache, lastPath } from '../utils/storage';
+
+const SessionContext = createContext(null);
+
+// Holds the guest's dining session (created when they enter the Visit ID).
+export function SessionProvider({ children }) {
+  const [session, setSession] = useState(() => sessionStore.read());
+  const [ended, setEnded] = useState(null);
+  const ref = useRef(session);
+  ref.current = session;
+
+  const start = useCallback((data, slug, outlet) => {
+    const s = { token: data.token, slug, outlet, session: data.session, restaurant: data.restaurant, outletInfo: data.outlet };
+    sessionStore.write(s);
+    ref.current = s;
+    setSession(s);
+    setEnded(null);
+  }, []);
+
+  const end = useCallback((reason, extra = {}) => {
+    const prev = ref.current;
+    if (!prev) return;
+    ref.current = null;
+    cartStore.clear(prev.session.id);
+    menuCache.clear(prev.session.id);
+    sessionStore.clear();
+    lastPath.clear();
+    setEnded({ reason, slug: prev.slug, outlet: prev.outlet, restaurant: prev.restaurant, table: prev.session.table, ...extra });
+    setSession(null);
+  }, []);
+
+  useEffect(() => {
+    const lost = (e) => end(e.detail?.code === 'SESSION_ENDED' ? 'closed' : 'expired');
+    window.addEventListener('dine:session-lost', lost);
+    return () => window.removeEventListener('dine:session-lost', lost);
+  }, [end]);
+
+  const value = useMemo(() => ({ session, ended, start, end, dismissEnded: () => setEnded(null) }), [session, ended, start, end]);
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export const useSession = () => useContext(SessionContext);

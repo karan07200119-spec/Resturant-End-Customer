@@ -1,0 +1,70 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { getOrders } from '../services/customerService';
+import { useSession } from './SessionContext';
+import { useRealtime } from './RealtimeContext';
+import { useToast } from './ToastContext';
+import { apiError } from '../utils/apiResponse';
+import { buzz } from '../utils/haptics';
+
+const OrdersContext = createContext(null);
+const DEAD = ['rejected', 'cancelled'];
+
+// The guest's orders for this visit, kept live: status and time changes arrive instantly from the kitchen.
+export function OrdersProvider({ children }) {
+  const { session } = useSession();
+  const { subscribe, reconnects } = useRealtime();
+  const toast = useToast();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const ref = useRef([]);
+  ref.current = orders;
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) { setLoading(true); setError(''); }
+    try {
+      const data = await getOrders();
+      setOrders(data.orders);
+    } catch (e) {
+      if (!silent) setError(apiError(e));
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (reconnects > 0) load(true); }, [reconnects, load]);
+
+  useEffect(() => subscribe('order:updated', (p) => {
+    const cur = ref.current.find((o) => o.id === p.id);
+    if (!cur) { load(true); return; }
+    if (p.status !== cur.status) {
+      if (p.status === 'preparing') toast.show(`${cur.code} accepted${p.etaMinutes ? `, ready in about ${p.etaMinutes} min` : ''}`, { type: 'success' });
+      if (p.status === 'ready') { toast.show(`${cur.code} is ready and on its way`, { type: 'success', ms: 5000 }); buzz(); }
+      if (p.status === 'rejected') toast.show(`${cur.code} could not be prepared`, { type: 'error', ms: 6000 });
+    } else if (p.status === 'preparing' && p.etaMinutes && p.etaMinutes !== cur.etaMinutes) {
+      toast.show(`Kitchen update: ready in about ${p.etaMinutes} min`);
+    }
+    setOrders((prev) => prev.map((o) => (o.id === p.id ? { ...o, status: p.status, etaMinutes: p.etaMinutes, rejectReason: p.rejectReason } : o)));
+  }), [subscribe, load, toast]);
+
+  const addOrder = useCallback((order) => setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev])), []);
+
+  const value = useMemo(() => {
+    const live = orders.filter((o) => !DEAD.includes(o.status));
+    return {
+      orders,
+      loading,
+      error,
+      reload: load,
+      addOrder,
+      activeCount: orders.filter((o) => ['pending', 'preparing', 'ready'].includes(o.status)).length,
+      subtotal: live.reduce((n, o) => n + o.total, 0),
+      taxRate: session?.outletInfo?.taxRate || 0,
+    };
+  }, [orders, loading, error, load, addOrder, session]);
+
+  return <OrdersContext.Provider value={value}>{children}</OrdersContext.Provider>;
+}
+
+export const useOrders = () => useContext(OrdersContext);
