@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
+import { setInstallManifest } from '../utils/pwaManifest';
 import { useSession } from '../context/SessionContext';
 import { RealtimeProvider } from '../context/RealtimeContext';
 import { MenuProvider } from '../context/MenuContext';
@@ -15,6 +17,9 @@ export default function RestaurantGate() {
   const s = slug.toLowerCase();
   const o = outlet.toLowerCase();
   const base = `/${slug}/${outlet}`;
+
+  // "Add to Home Screen" from any page of this restaurant opens its Visit ID screen
+  useEffect(() => { setInstallManifest({ slug: s, outlet: o, name: session?.restaurant?.name }); }, [s, o, session?.restaurant?.name]);
 
   if (!session && ended && ended.slug === s && ended.outlet === o) return <EndedPage />;
 
