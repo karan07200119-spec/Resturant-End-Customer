@@ -28,7 +28,7 @@ export default function AppShell() {
       <Banners live />
       <div className="shell__page"><Outlet /></div>
       <CartBar />
-      {!pathname.endsWith('/cart') && <BottomNav />}
+      <BottomNav />
     </div>
   );
 }
