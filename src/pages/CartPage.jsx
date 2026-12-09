@@ -15,6 +15,8 @@ import Button from '../components/Button';
 import SmartImg from '../components/SmartImg';
 import FoodMark from '../components/FoodMark';
 import { QtyStepper } from '../components/QtyStepper';
+import ItemSheet from './menu/ItemSheet';
+import { toPayload } from '../utils/options';
 import { apiError } from '../utils/apiResponse';
 import { formatCurrency, gstOn, plural } from '../utils/format';
 import { tap } from '../utils/haptics';
@@ -46,6 +48,7 @@ export default function CartPage() {
   const [placing, setPlacing] = useState(false);
   const [done, setDone] = useState(null);
   const [noteOpen, setNoteOpen] = useState({});
+  const [edit, setEdit] = useState(null); // { item, key }
   const lock = useRef(false);
 
   const taxRate = session.outletInfo?.taxRate || 0;
@@ -57,7 +60,7 @@ export default function CartPage() {
     lock.current = true;
     setPlacing(true);
     try {
-      const order = await placeOrder(cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '' })));
+      const order = await placeOrder(cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) })));
       orders.addOrder(order);
       cart.clear();
       tap(25);
@@ -84,18 +87,19 @@ export default function CartPage() {
       ) : (
         <div className="cart">
           <section className="cartlist">
-            {cart.entries.map(({ item, id, qty, note }) => (
+            {cart.entries.map(({ item, key: id, qty, note, unit, optionsText }) => (
               <div className="cline" key={id}>
                 <div className="cline__main">
                   {item.image && <SmartImg src={item.image} width={160} className="cline__img" alt="" />}
                   <div className="cline__info">
                     <div className="cline__name"><FoodMark type={item.foodType} />{item.name}</div>
-                    <div className="cline__price">{formatCurrency(item.price * qty)}</div>
+                    {optionsText && <div className="cline__opts">{optionsText} <button type="button" className="linkbtn" onClick={() => setEdit({ item, key: id })}>Change</button></div>}
+                    <div className="cline__price">{formatCurrency(unit * qty)}</div>
                     <button type="button" className="linkbtn" onClick={() => setNoteOpen((n) => ({ ...n, [id]: !n[id] }))}>
                       <StickyNote size={14} /> {note ? 'Edit request' : 'Add a request'}
                     </button>
                   </div>
-                  <QtyStepper qty={qty} size="sm" onAdd={() => cart.add(item)} onDec={() => cart.decrease(id)} />
+                  <QtyStepper qty={qty} size="sm" onAdd={() => cart.inc(id)} onDec={() => cart.decrease(id)} />
                 </div>
                 {(noteOpen[id] || note) && (
                   <input className="cline__note" maxLength={200} placeholder="e.g. Less spicy, no onion" value={note} onChange={(e) => cart.setNote(id, e.target.value)} aria-label={`Request for ${item.name}`} />
@@ -120,6 +124,7 @@ export default function CartPage() {
           </div>
         </div>
       )}
+      <ItemSheet item={edit?.item || null} editKey={edit?.key} onClose={() => setEdit(null)} />
     </>
   );
 }

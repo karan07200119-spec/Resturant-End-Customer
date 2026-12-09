@@ -13,6 +13,7 @@ import { AddControl } from '../../components/QtyStepper';
 import { formatCurrency, firstName } from '../../utils/format';
 import { tap } from '../../utils/haptics';
 import MenuItemCard from './MenuItemCard';
+import OffersStrip from './OffersStrip';
 import ItemSheet from './ItemSheet';
 
 export default function MenuPage() {
@@ -93,20 +94,20 @@ export default function MenuPage() {
         <EmptyState icon={WifiOff} title="Could not load the menu" text={error}><Button onClick={() => reload()}>Try again</Button></EmptyState>
       )}
 
+      {!searching && <OffersStrip />}
+
       {showPicks && (
         <section className="picks">
           <h2>Popular picks</h2>
           <div className="picks__row">
             {picks.map((i) => (
               <div className="pick" key={i.id} onClick={() => setOpen(i)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(i)}>
-                <div className="pick__img"><SmartImg src={i.image} width={360} alt={i.name} className="pick__photo" /></div>
+                <SmartImg src={i.image} width={160} alt={i.name} className="pick__photo" />
                 <div className="pick__body">
                   <div className="pick__name"><FoodMark type={i.foodType} /> {i.name}</div>
-                  <div className="pick__row">
-                    <strong>{formatCurrency(i.price)}</strong>
-                    <span onClick={(e) => e.stopPropagation()}><AddControl qty={cart.qtyOf(i.id)} onAdd={() => { tap(); cart.add(i); }} onDec={() => cart.decrease(i.id)} /></span>
-                  </div>
+                  <strong className="pick__price">{formatCurrency(i.price)}</strong>
                 </div>
+                <span onClick={(e) => e.stopPropagation()}>{(i.optionGroups?.length || 0) > 0 ? <button type="button" className="add-btn add-btn--opt" onClick={() => { tap(); setOpen(i); }}>{cart.qtyOf(i.id) > 0 ? `${cart.qtyOf(i.id)} added` : 'ADD'}</button> : <AddControl qty={cart.qtyOf(i.id)} onAdd={() => { tap(); cart.add(i); }} onDec={() => cart.decrease(i.id)} />}</span>
               </div>
             ))}
           </div>

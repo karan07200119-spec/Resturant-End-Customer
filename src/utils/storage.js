@@ -25,3 +25,14 @@ export const lastPath = {
   write: (p) => { try { localStorage.setItem('dine_last', p); } catch { /* ignore */ } },
   clear: () => drop('dine_last'),
 };
+
+// After the table closes the guest can still open the receipt and leave feedback for a few hours.
+export const receiptStore = {
+  read() {
+    const r = read('dine_receipt');
+    if (!r?.token || tokenExpired(r.token)) { if (r) drop('dine_receipt'); return null; }
+    return r;
+  },
+  write: (r) => write('dine_receipt', r),
+  clear: () => drop('dine_receipt'),
+};

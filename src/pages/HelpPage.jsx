@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BellRing, Sparkles, Receipt, Download, Share, CheckCircle2 } from 'lucide-react';
-import { sendRequest } from '../services/customerService';
+import { sendRequest, getMyRequests, escalate } from '../services/customerService';
+import { useRealtime } from '../context/RealtimeContext';
+import FeedbackForm from '../components/FeedbackForm';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
 import { usePwa } from '../context/PwaContext';
@@ -22,6 +24,18 @@ export default function HelpPage() {
   const [sentAt, setSentAt] = useState(() => Object.fromEntries(Object.keys(REQUESTS).map((t) => [t, flagStore.read(`help_${sid}_${t}`) || 0])));
   const [busy, setBusy] = useState('');
   const [now, setNow] = useState(Date.now());
+  const { subscribe } = useRealtime();
+  const [open, setOpen] = useState([]);
+  const loadOpen = () => getMyRequests().then(setOpen).catch(() => {});
+  useEffect(() => { loadOpen(); }, []);
+  useEffect(() => {
+    const offs = ['request:updated', 'request:escalated'].map((ev) => subscribe(ev, loadOpen));
+    return () => offs.forEach((f) => f());
+  }, [subscribe]);
+  const tellManager = async (r) => {
+    try { await escalate({ requestId: r.id }); toast.success('The manager has been told.'); loadOpen(); } catch (e) { toast.error(apiError(e)); }
+  };
+  const stuck = open.filter((r) => r.status === 'open' && now - new Date(r.createdAt).getTime() > 2 * 60 * 1000);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
@@ -58,6 +72,17 @@ export default function HelpPage() {
           );
         })}
       </div>
+
+      {stuck.map((r) => (
+        <div className="notice notice--danger" key={r.id} style={{ margin: '14px 16px 0' }}>
+          <BellRing size={16} />
+          <div style={{ flex: 1 }}>{r.escalated ? 'The manager has been told and will be with you shortly.' : `Still waiting for “${REQUESTS[r.type]?.title || 'your request'}”?`}
+            {!r.escalated && <div style={{ marginTop: 8 }}><Button size="sm" variant="dark" onClick={() => tellManager(r)}>Tell the manager</Button></div>}
+          </div>
+        </div>
+      ))}
+
+      <div style={{ padding: '16px' }}><FeedbackForm title="Share a comment with the manager" compact /></div>
 
       {!installed && (canInstall || showIosHint) && (
         <div className="installcard">

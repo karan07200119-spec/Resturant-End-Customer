@@ -9,6 +9,7 @@ import MenuPage from '../pages/menu/MenuPage';
 // Cart, orders and help load only when opened, so the menu appears as fast as possible.
 const CartPage = lazy(() => import('../pages/CartPage'));
 const OrdersPage = lazy(() => import('../pages/OrdersPage'));
+const BillPage = lazy(() => import('../pages/BillPage'));
 const HelpPage = lazy(() => import('../pages/HelpPage'));
 
 export default function AppRoutes() {
@@ -22,6 +23,7 @@ export default function AppRoutes() {
             <Route path="menu" element={<MenuPage />} />
             <Route path="cart" element={<CartPage />} />
             <Route path="orders" element={<OrdersPage />} />
+            <Route path="bill" element={<BillPage />} />
             <Route path="help" element={<HelpPage />} />
           </Route>
         </Route>

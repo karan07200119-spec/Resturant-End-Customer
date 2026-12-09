@@ -10,7 +10,6 @@ import { imgUrl } from '../utils/img';
 import { tap } from '../utils/haptics';
 import Banners from '../components/Banners';
 import Button from '../components/Button';
-import useRestaurantManifest from '../hooks/useRestaurantManifest';
 
 const LENGTH = 6;
 
@@ -74,7 +73,6 @@ export default function EntryPage() {
   const place = info?.outlet ? [info.outlet.name, info.outlet.city].filter(Boolean).join(' · ') : humanize(outlet);
   const cover = info?.outlet?.images?.[0];
   const logo = info?.restaurant?.logo;
-    useRestaurantManifest({ name, slug: s, outlet: o, logo });
 
   return (
     <div className="entry">

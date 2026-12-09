@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { sessionStore, cartStore, menuCache, lastPath } from '../utils/storage';
+import { sessionStore, cartStore, menuCache, lastPath, receiptStore } from '../utils/storage';
 
 const SessionContext = createContext(null);
 
@@ -24,9 +24,10 @@ export function SessionProvider({ children }) {
     ref.current = null;
     cartStore.clear(prev.session.id);
     menuCache.clear(prev.session.id);
+    if (reason !== 'expired') receiptStore.write({ token: prev.token, sid: prev.session.id, at: Date.now() });
     sessionStore.clear();
     lastPath.clear();
-    setEnded({ reason, slug: prev.slug, outlet: prev.outlet, restaurant: prev.restaurant, table: prev.session.table, ...extra });
+    setEnded({ reason, reviewUrl: prev.outletInfo?.googleReviewUrl || '', slug: prev.slug, outlet: prev.outlet, restaurant: prev.restaurant, table: prev.session.table, ...extra });
     setSession(null);
   }, []);
 
@@ -36,7 +37,7 @@ export function SessionProvider({ children }) {
     return () => window.removeEventListener('dine:session-lost', lost);
   }, [end]);
 
-  const value = useMemo(() => ({ session, ended, start, end, dismissEnded: () => setEnded(null) }), [session, ended, start, end]);
+  const value = useMemo(() => ({ session, ended, start, end, dismissEnded: () => { receiptStore.clear(); setEnded(null); } }), [session, ended, start, end]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

@@ -1,7 +1,11 @@
 import { PartyPopper, Hourglass, HeartHandshake } from 'lucide-react';
 import { useSession } from '../context/SessionContext';
 import { brand } from '../config/brand';
+import { useEffect, useState } from 'react';
 import Button from '../components/Button';
+import BillView from '../components/BillView';
+import FeedbackForm from '../components/FeedbackForm';
+import { getMyBill } from '../services/customerService';
 import { formatCurrency } from '../utils/format';
 
 const COPY = {
@@ -14,6 +18,11 @@ export default function EndedPage() {
   const { ended, dismissEnded } = useSession();
   const copy = COPY[ended.reason] || COPY.closed;
   const Icon = copy.icon;
+  const [bill, setBill] = useState(null);
+  useEffect(() => {
+    if (ended.reason === 'expired') return;
+    getMyBill().then((d) => setBill(d.bill && d.bill.status === 'paid' ? d.bill : null)).catch(() => {});
+  }, [ended.reason]);
   return (
     <div className="ended">
       <div className="ended__icon"><Icon size={40} /></div>
@@ -22,6 +31,8 @@ export default function EndedPage() {
       {ended.reason === 'paid' && ended.billNo && (
         <div className="ended__bill"><span>Bill {ended.billNo}</span>{ended.total != null && <strong>{formatCurrency(ended.total)}</strong>}</div>
       )}
+      {bill && <BillView bill={bill} />}
+      {ended.reason !== 'expired' && <FeedbackForm reviewUrl={ended.reviewUrl} />}
       <p className="muted">{ended.restaurant?.name}{ended.table ? ` · Table ${ended.table}` : ''}</p>
       <Button size="lg" variant="soft" onClick={dismissEnded}>Start a new visit</Button>
       <p className="powered">Powered by {brand.poweredBy}</p>

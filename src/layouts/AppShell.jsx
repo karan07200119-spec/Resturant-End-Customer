@@ -6,13 +6,11 @@ import { lastPath } from '../utils/storage';
 import Banners from '../components/Banners';
 import BottomNav from './BottomNav';
 import CartBar from './CartBar';
-import useRestaurantManifest from '../hooks/useRestaurantManifest';
 
 export default function AppShell() {
   const { pathname } = useLocation();
   const { subscribe } = useRealtime();
-  const { session, end } = useSession();
-  useRestaurantManifest({ name: session.restaurant.name, slug: session.slug, outlet: session.outlet, logo: session.restaurant.logo });
+  const { end } = useSession();
 
   // remember where the guest was, so the installed app reopens on the same screen
   useEffect(() => { lastPath.write(pathname); }, [pathname]);
@@ -30,7 +28,7 @@ export default function AppShell() {
       <Banners live />
       <div className="shell__page"><Outlet /></div>
       <CartBar />
-      <BottomNav />
+      {!pathname.endsWith('/cart') && <BottomNav />}
     </div>
   );
 }
