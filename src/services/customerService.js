@@ -15,3 +15,4 @@ export const escalate = async (payload) => unwrap(await api.post('/customer/esca
 export const getMyRequests = async () => unwrap(await api.get('/customer/requests'));
 export const getOffers = async () => unwrap(await api.get('/customer/offers'));
 export const applyPromo = async (code) => unwrap(await api.post('/customer/promo', { code }));
+export const cancelOrder = async (id) => unwrap(await api.post(`/customer/orders/${id}/cancel`));

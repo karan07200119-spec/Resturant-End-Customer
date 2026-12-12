@@ -8,6 +8,8 @@ import { buzz } from '../utils/haptics';
 
 const OrdersContext = createContext(null);
 const DEAD = ['rejected', 'cancelled'];
+// the clock on the guest's phone may differ from the server's, so the countdown is anchored to "seconds left" at the moment it was received
+const anchor = (o) => ({ ...o, etaEnd: o.status === 'preparing' && o.etaRemainingSec != null ? Date.now() + o.etaRemainingSec * 1000 : null });
 
 // The guest's orders for this visit, kept live: status and time changes arrive instantly from the kitchen.
 export function OrdersProvider({ children }) {
@@ -24,7 +26,7 @@ export function OrdersProvider({ children }) {
     if (!silent) { setLoading(true); setError(''); }
     try {
       const data = await getOrders();
-      setOrders(data.orders);
+      setOrders(data.orders.map(anchor));
     } catch (e) {
       if (!silent) setError(apiError(e));
     } finally {
@@ -47,10 +49,10 @@ export function OrdersProvider({ children }) {
     } else if (p.status === 'preparing' && p.etaMinutes && p.etaMinutes !== cur.etaMinutes) {
       toast.show(`Kitchen update: ready in about ${p.etaMinutes} min`);
     }
-    setOrders((prev) => prev.map((o) => (o.id === p.id ? { ...o, status: p.status, etaMinutes: p.etaMinutes, rejectReason: p.rejectReason, ...(p.items ? { items: p.items, itemsReady: p.itemsReady, itemsTotal: p.itemsTotal } : {}) } : o)));
+    setOrders((prev) => prev.map((o) => (o.id === p.id ? anchor({ ...o, status: p.status, etaMinutes: p.etaMinutes, etaRemainingSec: p.etaRemainingSec, rejectReason: p.rejectReason, ...(p.items ? { items: p.items, itemsReady: p.itemsReady, itemsTotal: p.itemsTotal } : {}) }) : o)));
   }), [subscribe, load, toast]);
 
-  const addOrder = useCallback((order) => setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev])), []);
+  const addOrder = useCallback((order) => setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [anchor(order), ...prev])), []);
 
   const value = useMemo(() => {
     const live = orders.filter((o) => !DEAD.includes(o.status));

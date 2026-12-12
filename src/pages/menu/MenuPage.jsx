@@ -24,8 +24,7 @@ export default function MenuPage() {
   const q = useDebounce(query, 200).trim().toLowerCase();
   const [vegOnly, setVegOnly] = useState(false);
   const [open, setOpen] = useState(null);
-  const [active, setActive] = useState('');
-  const sections = useRef({});
+  const [cat, setCat] = useState('');   // '' = All; a name shows only that category
   const chips = useRef({});
 
   const { restaurant, outletInfo } = session;
@@ -40,31 +39,23 @@ export default function MenuPage() {
     const order = categories.length ? categories : [...new Set(visible.map((i) => i.category))];
     return order.map((name) => ({ name, items: visible.filter((i) => i.category === name) })).filter((g) => g.items.length);
   }, [visible, categories]);
+  const chipNames = useMemo(() => (categories.length ? categories : [...new Set(items.map((i) => i.category))]).filter((n) => items.some((i) => i.category === n)), [items, categories]);
+  const shown = cat && !q && !vegOnly ? grouped.filter((g) => g.name === cat) : grouped;
   const picks = useMemo(() => items.filter((i) => i.bestSeller || i.chefsChoice).slice(0, 10), [items]);
-  const showPicks = !q && !vegOnly && picks.length > 0;
+  const showPicks = !q && !vegOnly && !cat && picks.length > 0;
   const searching = !!q || vegOnly;
+  const filtered = !searching && !!cat;
 
-  // highlight the category that is on screen while scrolling
-  useEffect(() => {
-    if (searching || !grouped.length) return undefined;
-    const obs = new IntersectionObserver((entries) => {
-      const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      if (seen[0]) setActive(seen[0].target.dataset.cat);
-    }, { rootMargin: '-120px 0px -65% 0px' });
-    Object.values(sections.current).forEach((el) => el && obs.observe(el));
-    return () => obs.disconnect();
-  }, [grouped, searching]);
-
-  useEffect(() => { chips.current[active]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [active]);
-
-  const jump = (name) => { setActive(name); sections.current[name]?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  // if the chosen category disappears (menu reloaded), go back to All
+  useEffect(() => { if (cat && !chipNames.includes(cat)) setCat(''); }, [chipNames, cat]);
+  useEffect(() => { chips.current[cat || '__all']?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [cat]);
 
   return (
     <>
       <header className="mhero">
         <div className="mhero__row">
           <div className="mhero__logo">{restaurant.logo ? <SmartImg src={restaurant.logo} width={120} alt="" /> : <span>{restaurant.name.slice(0, 1)}</span>}</div>
-          <div className="mhero__title"><h1>{restaurant.name}</h1><p><MapPin size={13} /> {outletInfo.name}</p></div>
+          <div className="mhero__title"><h1>{restaurant.name}</h1><p><MapPin size={13} /> {outletInfo.name}{(outletInfo.address || outletInfo.city) ? ` · ${outletInfo.address || outletInfo.city}` : ''}</p></div>
           <div className="table-pill"><Armchair size={15} /> {session.session.table}</div>
         </div>
         <p className="mhero__hello">{hello ? `Hi ${hello}, what are you craving?` : 'What are you craving today?'}</p>
@@ -77,8 +68,11 @@ export default function MenuPage() {
 
       <div className="catbar">
         <div className="catbar__chips">
-          {!searching && grouped.map((g) => (
-            <button key={g.name} type="button" ref={(el) => { chips.current[g.name] = el; }} className={`catchip ${active === g.name ? 'is-active' : ''}`} onClick={() => jump(g.name)}>{g.name}</button>
+          {!searching && chipNames.length > 1 && (
+            <button type="button" ref={(el) => { chips.current.__all = el; }} className={`catchip ${!cat ? 'is-active' : ''}`} onClick={() => setCat('')}>All</button>
+          )}
+          {!searching && chipNames.length > 1 && chipNames.map((name) => (
+            <button key={name} type="button" ref={(el) => { chips.current[name] = el; }} className={`catchip ${cat === name ? 'is-active' : ''}`} onClick={() => setCat(name)}>{name}</button>
           ))}
           {searching && <span className="catbar__count">{visible.length} result{visible.length === 1 ? '' : 's'}</span>}
         </div>
@@ -94,7 +88,7 @@ export default function MenuPage() {
         <EmptyState icon={WifiOff} title="Could not load the menu" text={error}><Button onClick={() => reload()}>Try again</Button></EmptyState>
       )}
 
-      {!searching && <OffersStrip />}
+      {!searching && !filtered && <OffersStrip />}
 
       {showPicks && (
         <section className="picks">
@@ -114,16 +108,16 @@ export default function MenuPage() {
         </section>
       )}
 
-      {grouped.map((g) => (
-        <section key={g.name} data-cat={g.name} ref={(el) => { sections.current[g.name] = el; }} className="msec">
-          <h2>{g.name} <span>{g.items.length}</span></h2>
-          {g.items.map((i) => <MenuItemCard key={i.id} item={i} onOpen={setOpen} />)}
+      {shown.map((g) => (
+        <section key={g.name} className="msec">
+          <h2><span className="msec__bar" />{g.name} <span>{g.items.length} {g.items.length === 1 ? 'dish' : 'dishes'}</span></h2>
+          <div className="mlist">{g.items.map((i) => <MenuItemCard key={i.id} item={i} onOpen={setOpen} />)}</div>
         </section>
       ))}
 
-      {!loading && items.length > 0 && !grouped.length && (
+      {!loading && items.length > 0 && !shown.length && (
         <EmptyState icon={Search} title="No dishes found" text="Try a different word, or turn off the Veg filter.">
-          <Button variant="soft" onClick={() => { setQuery(''); setVegOnly(false); }}>Clear filters</Button>
+          <Button variant="soft" onClick={() => { setQuery(''); setVegOnly(false); setCat(''); }}>Clear filters</Button>
         </EmptyState>
       )}
       {!loading && !error && items.length === 0 && (

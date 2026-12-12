@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, Receipt, RefreshCw, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { sendRequest } from '../services/customerService';
+import { sendRequest, cancelOrder } from '../services/customerService';
 import { useOrders } from '../context/OrdersContext';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
@@ -15,8 +15,31 @@ import { apiError } from '../utils/apiResponse';
 import { flagStore } from '../utils/storage';
 import { formatCurrency, formatTime, gstOn } from '../utils/format';
 
-function OrderCard({ order }) {
+const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
+// seconds left until the kitchen's promised time; ticks every second only while the order is being prepared
+function useCountdown(endAt) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!endAt) return undefined;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [endAt]);
+  return endAt ? Math.max(0, Math.ceil((endAt - now) / 1000)) : null;
+}
+
+function OrderCard({ order, onCancelled }) {
   const { session } = useSession();
+  const toast = useToast();
+  const left = useCountdown(order.etaEnd);
+  const total = (order.etaMinutes || 0) * 60;
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const cancel = async () => {
+    setBusy(true);
+    try { await cancelOrder(order.id); toast.success(`${order.code} was cancelled`); onCancelled(); } catch (e) { toast.error(apiError(e)); onCancelled(); } finally { setBusy(false); setAsk(false); }
+  };
   const typical = session?.outletInfo?.typicalPrepMin;
   const dead = order.status === 'rejected' || order.status === 'cancelled';
   return (
@@ -33,7 +56,14 @@ function OrderCard({ order }) {
           <StatusTimeline status={order.status} />
           <p className="ocard__msg">{order.status === 'preparing' && order.itemsReady > 0 && order.itemsReady < order.itemsTotal ? `${order.itemsReady} of ${order.itemsTotal} items are ready. The rest are on the way.` : STATUS_COPY[order.status]}</p>
           {order.status === 'pending' && typical > 0 && <div className="eta"><Clock size={16} /> Orders here are usually ready in about <strong>{typical} min</strong></div>}
-          {order.status === 'preparing' && order.etaMinutes > 0 && <div className="eta"><Clock size={16} /> Ready in about <strong>{order.etaMinutes} min</strong></div>}
+          {order.status === 'preparing' && order.etaMinutes > 0 && (left === null
+            ? <div className="eta"><Clock size={16} /> Ready in about <strong>{order.etaMinutes} min</strong></div>
+            : (
+              <div className="eta eta--live">
+                <div className="eta__row"><Clock size={16} /> {left > 0 ? <span>Ready in</span> : <span>Almost there, the kitchen is finishing up</span>}{left > 0 && <strong className="eta__clock">{clock(left)}</strong>}</div>
+                <div className="eta__bar"><i style={{ width: `${total ? Math.min(100, Math.round(((total - left) / total) * 100)) : 0}%` }} /></div>
+              </div>
+            ))}
         </>
       )}
 
@@ -47,6 +77,15 @@ function OrderCard({ order }) {
         ))}
       </ul>
       <div className="ocard__total"><span>Order total</span><strong>{formatCurrency(order.total)}</strong></div>
+      {order.status === 'pending' && (ask ? (
+        <div className="ocard__cancel ocard__cancel--ask">
+          <span>Cancel this order?</span>
+          <button type="button" className="btn-keep" onClick={() => setAsk(false)} disabled={busy}>Keep it</button>
+          <button type="button" className="btn-cancel" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Yes, cancel'}</button>
+        </div>
+      ) : (
+        <div className="ocard__cancel"><button type="button" className="linkdanger" onClick={() => setAsk(true)}>Cancel order</button><small>You can cancel until the kitchen accepts it.</small></div>
+      ))}
     </article>
   );
 }
@@ -95,7 +134,7 @@ export default function OrdersPage() {
       )}
 
       <div className="olist">
-        {orders.map((o) => <OrderCard key={o.id} order={o} />)}
+        {orders.map((o) => <OrderCard key={o.id} order={o} onCancelled={() => reload(true)} />)}
       </div>
 
       {subtotal > 0 && (

@@ -70,7 +70,7 @@ export default function EntryPage() {
   };
 
   const name = info?.restaurant?.name || humanize(slug);
-  const place = info?.outlet ? [info.outlet.name, info.outlet.city].filter(Boolean).join(' · ') : humanize(outlet);
+  const place = info?.outlet ? [info.outlet.name, info.outlet.address || info.outlet.city].filter(Boolean).join(' · ') : humanize(outlet);
   const cover = info?.outlet?.images?.[0];
   const logo = info?.restaurant?.logo;
 
