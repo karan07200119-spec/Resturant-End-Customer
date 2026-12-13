@@ -34,6 +34,7 @@ function OrderCard({ order, onCancelled }) {
   const toast = useToast();
   const left = useCountdown(order.etaEnd);
   const total = (order.etaMinutes || 0) * 60;
+  const pct = total && left !== null ? Math.max(0, Math.min(99, Math.floor(((total - left) / total) * 100))) : 0;
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const cancel = async () => {
@@ -61,7 +62,10 @@ function OrderCard({ order, onCancelled }) {
             : (
               <div className="eta eta--live">
                 <div className="eta__row"><Clock size={16} /> {left > 0 ? <span>Ready in</span> : <span>Almost there, the kitchen is finishing up</span>}{left > 0 && <strong className="eta__clock">{clock(left)}</strong>}</div>
-                <div className="eta__bar"><i style={{ width: `${total ? Math.min(100, Math.round(((total - left) / total) * 100)) : 0}%` }} /></div>
+                <div className="eta__progress">
+                  <div className="eta__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
+                  <b>{pct}%</b>
+                </div>
               </div>
             ))}
         </>

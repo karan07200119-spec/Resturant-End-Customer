@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Receipt, CreditCard, Lock, HandCoins, AlertTriangle, ChevronLeft } from 'lucide-react';
-import { getMyBill, startOnlinePay, verifyOnlinePay, applyPromo } from '../services/customerService';
+import { getMyBill, startOnlinePay, verifyOnlinePay, applyPromo, releaseBill } from '../services/customerService';
 import { useRealtime } from '../context/RealtimeContext';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
@@ -50,6 +50,10 @@ export default function BillPage() {
     return () => offs.forEach((f) => f());
   }, [subscribe, load]);
 
+  const reopen = async () => {
+    try { await releaseBill(); toast.success('You can add more dishes now.'); nav(`${base}/menu`); } catch (e) { toast.error(apiError(e)); load(); }
+  };
+
   const pay = async () => {
     setBusy(true);
     try {
@@ -58,14 +62,14 @@ export default function BillPage() {
       const rzp = new window.Razorpay({
         key: o.keyId, order_id: o.orderId, amount: o.amount, currency: o.currency, name: o.name, description: o.description, prefill: o.prefill,
         theme: { color: '#111827' },
-        modal: { ondismiss: () => setBusy(false) },
+        modal: { ondismiss: () => { setBusy(false); load(); } },
         handler: async (r) => {
           try { await verifyOnlinePay(r); toast.success('Payment received. Thank you!'); } catch (e) { toast.error(apiError(e)); load(); } finally { setBusy(false); }
         },
       });
       rzp.on('payment.failed', (r) => { toast.error(r?.error?.description || 'Payment failed. You can try again.'); setBusy(false); });
       rzp.open();
-    } catch (e) { toast.error(apiError(e)); setBusy(false); }
+    } catch (e) { toast.error(apiError(e)); setBusy(false); load(); }
   };
 
   const bill = data?.bill;
@@ -86,6 +90,7 @@ export default function BillPage() {
                   ? <Button size="lg" block icon={CreditCard} loading={busy} onClick={pay}>Pay {formatCurrency(bill.due)} online</Button>
                   : null}
                 <div className="notice notice--ok"><HandCoins size={16} /> Prefer cash or card? Tell your waiter and pay at the table or counter.</div>
+                {bill.selfCheckout && !bill.paid && <Button size="lg" variant="soft" block onClick={reopen}>I want to order more</Button>}
               </>
             )}
           </>
@@ -107,8 +112,14 @@ export default function BillPage() {
               <div className="bill__row bill__row--total"><span>Estimated total</span><span>{formatCurrency(est.total)}</span></div>
             </section>
             {est.pendingCount > 0 && <div className="notice notice--danger"><AlertTriangle size={16} /> {est.pendingCount} order{est.pendingCount === 1 ? ' is' : 's are'} still waiting for the kitchen and not included. You can wait, or cancel from My orders.</div>}
-            <p className="hint">The final bill, with any discount, is prepared by the restaurant. You will see it here the moment it is ready.</p>
-            <Button size="lg" variant="soft" block icon={Receipt} onClick={() => nav(`${base}/help`)}>Ask for the bill</Button>
+            {data.onlineEnabled && est.total > 0 && (
+              <>
+                <Button size="lg" block icon={CreditCard} loading={busy} disabled={est.openCount > 0} onClick={pay}>Pay {formatCurrency(est.total)} now</Button>
+                <p className="hint">{est.openCount > 0 ? 'You can pay here once all your orders are served.' : 'Paying closes your table. No need to wait for a waiter.'}</p>
+              </>
+            )}
+            {!data.onlineEnabled && <p className="hint">The final bill, with any discount, is prepared by the restaurant. You will see it here the moment it is ready.</p>}
+            <Button size="lg" variant="soft" block icon={Receipt} onClick={() => nav(`${base}/help`)}>Ask a waiter for the bill</Button>
           </>
         )}
       </div>

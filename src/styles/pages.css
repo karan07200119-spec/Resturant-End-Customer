@@ -1476,8 +1476,22 @@
     height: 6px;
     border-radius: 6px;
     background: #f1e7dc;
-    margin-top: 8px;
     overflow: hidden;
+    flex: 1;
+}
+
+.eta__progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.eta__progress b {
+    min-width: 40px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
 }
 
 .eta__bar i {
@@ -1608,4 +1622,23 @@
     font-size: 11px;
     font-weight: 800;
     letter-spacing: .3px;
+}
+/* ---------- loader while switching menu category ---------- */
+.menu-loader {
+    display: grid;
+    place-items: center;
+    min-height: 45vh;
+}
+
+.menu-loader i {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 3px solid #f1e7dc;
+    border-top-color: var(--brand);
+    animation: menu-spin .7s linear infinite;
+}
+
+@keyframes menu-spin {
+    to { transform: rotate(360deg); }
 }

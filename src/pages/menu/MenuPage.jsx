@@ -26,6 +26,17 @@ export default function MenuPage() {
   const [open, setOpen] = useState(null);
   const [cat, setCat] = useState('');   // '' = All; a name shows only that category
   const chips = useRef({});
+  const [switching, setSwitching] = useState(false);
+  const timer = useRef(null);
+  const pickCat = (name) => {
+    if (name === cat) return;
+    setCat(name);
+    setSwitching(true);
+    window.scrollTo({ top: 0 });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSwitching(false), 350);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const { restaurant, outletInfo } = session;
   const hasVeg = items.some((i) => i.foodType);
@@ -69,10 +80,10 @@ export default function MenuPage() {
       <div className="catbar">
         <div className="catbar__chips">
           {!searching && chipNames.length > 1 && (
-            <button type="button" ref={(el) => { chips.current.__all = el; }} className={`catchip ${!cat ? 'is-active' : ''}`} onClick={() => setCat('')}>All</button>
+            <button type="button" ref={(el) => { chips.current.__all = el; }} className={`catchip ${!cat ? 'is-active' : ''}`} onClick={() => pickCat('')}>All</button>
           )}
           {!searching && chipNames.length > 1 && chipNames.map((name) => (
-            <button key={name} type="button" ref={(el) => { chips.current[name] = el; }} className={`catchip ${cat === name ? 'is-active' : ''}`} onClick={() => setCat(name)}>{name}</button>
+            <button key={name} type="button" ref={(el) => { chips.current[name] = el; }} className={`catchip ${cat === name ? 'is-active' : ''}`} onClick={() => pickCat(name)}>{name}</button>
           ))}
           {searching && <span className="catbar__count">{visible.length} result{visible.length === 1 ? '' : 's'}</span>}
         </div>
@@ -88,9 +99,11 @@ export default function MenuPage() {
         <EmptyState icon={WifiOff} title="Could not load the menu" text={error}><Button onClick={() => reload()}>Try again</Button></EmptyState>
       )}
 
-      {!searching && !filtered && <OffersStrip />}
+      {switching && <div className="menu-loader" role="status" aria-label="Loading dishes"><i /></div>}
 
-      {showPicks && (
+      {!switching && !searching && !filtered && <OffersStrip />}
+
+      {!switching && showPicks && (
         <section className="picks">
           <h2>Popular picks</h2>
           <div className="picks__row">
@@ -108,14 +121,14 @@ export default function MenuPage() {
         </section>
       )}
 
-      {shown.map((g) => (
+      {!switching && shown.map((g) => (
         <section key={g.name} className="msec">
           <h2><span className="msec__bar" />{g.name} <span>{g.items.length} {g.items.length === 1 ? 'dish' : 'dishes'}</span></h2>
           <div className="mlist">{g.items.map((i) => <MenuItemCard key={i.id} item={i} onOpen={setOpen} />)}</div>
         </section>
       ))}
 
-      {!loading && items.length > 0 && !shown.length && (
+      {!switching && !loading && items.length > 0 && !shown.length && (
         <EmptyState icon={Search} title="No dishes found" text="Try a different word, or turn off the Veg filter.">
           <Button variant="soft" onClick={() => { setQuery(''); setVegOnly(false); setCat(''); }}>Clear filters</Button>
         </EmptyState>
