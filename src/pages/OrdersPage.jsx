@@ -45,7 +45,7 @@ function OrderCard({ order, onCancelled }) {
   return (
     <article className={`ocard ocard--${order.status}`}>
       <div className="ocard__head">
-        <div><strong>{order.code}</strong><span className="muted"> · {formatTime(order.createdAt)}</span></div>
+        <div><strong>{order.code}</strong>{order.orderType === 'takeaway' && <span className="tag-takeaway">Takeaway</span>}<span className="muted"> · {formatTime(order.createdAt)}</span></div>
         <span className={`pill pill--${order.status}`}>{order.status === 'pending' ? 'Received' : order.status}</span>
       </div>
 

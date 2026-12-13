@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShoppingBag, StickyNote, Trash2, ClipboardList } from 'lucide-react';
+import { ShoppingBag, StickyNote, Trash2, ClipboardList, UtensilsCrossed, Package } from 'lucide-react';
 import { placeOrder } from '../services/customerService';
 import { useCart } from '../context/CartContext';
 import { useOrders } from '../context/OrdersContext';
@@ -49,6 +49,7 @@ export default function CartPage() {
   const [done, setDone] = useState(null);
   const [noteOpen, setNoteOpen] = useState({});
   const [edit, setEdit] = useState(null); // { item, key }
+  const [orderType, setOrderType] = useState('dine_in'); // dine_in | takeaway (pack it)
   const lock = useRef(false);
 
   const taxRate = session.outletInfo?.taxRate || 0;
@@ -60,7 +61,7 @@ export default function CartPage() {
     lock.current = true;
     setPlacing(true);
     try {
-      const order = await placeOrder(cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) })));
+      const order = await placeOrder(cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) })), orderType);
       orders.addOrder(order);
       cart.clear();
       tap(25);
@@ -107,6 +108,11 @@ export default function CartPage() {
               </div>
             ))}
             <button type="button" className="linkbtn linkbtn--danger" onClick={() => cart.clear()}><Trash2 size={14} /> Clear cart</button>
+          </section>
+
+          <section className="otype" aria-label="How would you like your order?">
+            <button type="button" className={orderType === 'dine_in' ? 'is-on' : ''} onClick={() => setOrderType('dine_in')}><UtensilsCrossed size={18} /><span><strong>Dine in</strong><small>Served at your table</small></span></button>
+            <button type="button" className={orderType === 'takeaway' ? 'is-on' : ''} onClick={() => setOrderType('takeaway')}><Package size={18} /><span><strong>Takeaway</strong><small>Packed to carry</small></span></button>
           </section>
 
           <section className="bill">
