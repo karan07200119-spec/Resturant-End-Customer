@@ -44,5 +44,5 @@ export async function downloadBillPdf(bill) {
   const height = render(new jsPDF({ unit: 'mm', format: [W, 600] }), bill);   // measure
   const doc = new jsPDF({ unit: 'mm', format: [W, Math.max(height, 90)] });    // draw at the exact height
   render(doc, bill);
-  doc.save(`Bill-${bill.invoiceNo || bill.billNo || 'invoice'}.pdf`);
+  doc.save(`Bill-${String(bill.invoiceNo || bill.billNo || 'invoice').replace(/\//g, '-')}.pdf`);
 }
