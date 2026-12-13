@@ -39,19 +39,19 @@ function OrderCard({ order, onCancelled }) {
   const [busy, setBusy] = useState(false);
   const cancel = async () => {
     setBusy(true);
-    try { await cancelOrder(order.id); toast.success(`${order.code} was cancelled`); onCancelled(); } catch (e) { toast.error(apiError(e)); onCancelled(); } finally { setBusy(false); setAsk(false); }
+    try { await cancelOrder(order.id); toast.success(order.prepaid ? `${order.code} was cancelled. Your refund has started.` : `${order.code} was cancelled`); onCancelled(); } catch (e) { toast.error(apiError(e)); onCancelled(); } finally { setBusy(false); setAsk(false); }
   };
   const typical = session?.outletInfo?.typicalPrepMin;
   const dead = order.status === 'rejected' || order.status === 'cancelled';
   return (
     <article className={`ocard ocard--${order.status}`}>
       <div className="ocard__head">
-        <div><strong>{order.code}</strong>{order.orderType === 'takeaway' && <span className="tag-takeaway">Takeaway</span>}<span className="muted"> · {formatTime(order.createdAt)}</span></div>
+        <div><strong>{order.code}</strong>{order.orderType === 'takeaway' && <span className="tag-takeaway">Takeaway</span>}{order.prepaid && !dead && <span className="tag-paid">Paid</span>}<span className="muted"> · {formatTime(order.createdAt)}</span></div>
         <span className={`pill pill--${order.status}`}>{order.status === 'pending' ? 'Received' : order.status}</span>
       </div>
 
       {dead ? (
-        <div className="notice notice--danger"><AlertTriangle size={16} /> <div>{STATUS_COPY[order.status]}{order.rejectReason ? `: ${order.rejectReason}` : '.'}</div></div>
+        <div className="notice notice--danger"><AlertTriangle size={16} /> <div>{STATUS_COPY[order.status]}{order.rejectReason ? `: ${order.rejectReason}` : '.'}{order.prepaid && <strong className="refund-note">{order.refundStatus === 'done' ? 'Your payment for this order has been refunded.' : 'Your refund is on its way.'}</strong>}</div></div>
       ) : (
         <>
           <StatusTimeline status={order.status} />
@@ -83,7 +83,7 @@ function OrderCard({ order, onCancelled }) {
       <div className="ocard__total"><span>Order total</span><strong>{formatCurrency(order.total)}</strong></div>
       {order.status === 'pending' && (ask ? (
         <div className="ocard__cancel ocard__cancel--ask">
-          <span>Cancel this order?</span>
+          <span>{order.prepaid ? 'Cancel and get your money back?' : 'Cancel this order?'}</span>
           <button type="button" className="btn-keep" onClick={() => setAsk(false)} disabled={busy}>Keep it</button>
           <button type="button" className="btn-cancel" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Yes, cancel'}</button>
         </div>
@@ -104,7 +104,18 @@ export default function OrdersPage() {
   const [asked, setAsked] = useState(() => !!flagStore.read(flag));
   const [busy, setBusy] = useState(false);
 
+  const [refreshing, setRefreshing] = useState(false);
+
   const tax = gstOn(subtotal, taxRate);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    // shown for at least a moment, so a fast reply still looks like something happened
+    const [failed] = await Promise.all([reload(true), new Promise((r) => setTimeout(r, 600))]);
+    setRefreshing(false);
+    if (failed) toast.error(failed);
+    else toast.success('Orders are up to date');
+  };
 
   const requestBill = async () => {
     setBusy(true);
@@ -125,7 +136,7 @@ export default function OrdersPage() {
       <PageHeader
         title="My orders"
         subtitle={`Table ${session.session.table}`}
-        right={<button type="button" className="iconbtn" onClick={() => reload(false)} aria-label="Refresh"><RefreshCw size={18} /></button>}
+        right={<button type="button" className="iconbtn" onClick={refresh} disabled={refreshing} aria-busy={refreshing} aria-label="Refresh"><RefreshCw size={18} className={refreshing ? 'spin' : undefined} /></button>}
       />
 
       {loading && !orders.length && <div className="skel-list"><div className="skel skel--card" /><div className="skel skel--card" /></div>}
@@ -137,9 +148,13 @@ export default function OrdersPage() {
         </EmptyState>
       )}
 
-      <div className="olist">
+      <div className={`olist ${refreshing ? 'olist--busy' : ''}`}>
         {orders.map((o) => <OrderCard key={o.id} order={o} onCancelled={() => reload(true)} />)}
       </div>
+
+      {orders.some((o) => o.prepaid) && subtotal === 0 && (
+        <div className="olist"><Button size="lg" block variant="soft" icon={Receipt} onClick={() => navigate(`${base}/bill`)}>View receipts</Button></div>
+      )}
 
       {subtotal > 0 && (
         <section className="bill bill--card">

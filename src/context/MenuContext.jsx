@@ -19,7 +19,7 @@ export function MenuProvider({ children }) {
     try {
       const data = await getMenu();
       menuCache.write(sid, data);
-      setState({ items: data.items, categories: data.categories, loading: false, error: '', fresh: true });
+      setState({ items: data.items, categories: data.categories, payFirst: !!data.payFirst, loading: false, error: '', fresh: true });
     } catch (e) {
       setState((s) => ({ ...s, loading: false, error: s.items.length ? '' : apiError(e) }));
     }
@@ -28,7 +28,7 @@ export function MenuProvider({ children }) {
   useEffect(() => {
     if (!sid) { setState(empty); return undefined; }
     const cached = menuCache.read(sid);
-    if (cached) setState({ items: cached.items, categories: cached.categories, loading: false, error: '', fresh: false });
+    if (cached) setState({ items: cached.items, categories: cached.categories, payFirst: !!cached.payFirst, loading: false, error: '', fresh: false });
     load(!!cached);
     const timer = setInterval(() => load(true), 5 * 60 * 1000);
     const onVisible = () => document.visibilityState === 'visible' && load(true);

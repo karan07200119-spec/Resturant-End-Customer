@@ -10,19 +10,8 @@ import PageHeader from '../components/PageHeader';
 import Button from '../components/Button';
 import BillView from '../components/BillView';
 import { apiError } from '../utils/apiResponse';
+import { openCheckout, confirmPayment } from '../utils/razorpay';
 import { formatCurrency } from '../utils/format';
-
-let sdk;
-const loadCheckout = () => {
-  if (window.Razorpay) return Promise.resolve();
-  sdk ||= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = resolve; s.onerror = () => { sdk = null; reject(new Error('Could not load the payment window. Check your connection.')); };
-    document.body.appendChild(s);
-  });
-  return sdk;
-};
 
 export default function BillPage() {
   const nav = useNavigate();
@@ -57,19 +46,20 @@ export default function BillPage() {
   const pay = async () => {
     setBusy(true);
     try {
-      await loadCheckout();
-      const o = await startOnlinePay();
-      const rzp = new window.Razorpay({
-        key: o.keyId, order_id: o.orderId, amount: o.amount, currency: o.currency, name: o.name, description: o.description, prefill: o.prefill,
-        theme: { color: '#111827' },
-        modal: { ondismiss: () => { setBusy(false); load(); } },
-        handler: async (r) => {
-          try { await verifyOnlinePay(r); toast.success('Payment received. Thank you!'); } catch (e) { toast.error(apiError(e)); load(); } finally { setBusy(false); }
-        },
-      });
-      rzp.on('payment.failed', (r) => { toast.error(r?.error?.description || 'Payment failed. You can try again.'); setBusy(false); });
-      rzp.open();
-    } catch (e) { toast.error(apiError(e)); setBusy(false); load(); }
+      const proof = await openCheckout(await startOnlinePay(), toast.error);
+      if (!proof) {
+        // closed without paying: undo the bill made a moment ago, so ordering is open again
+        await releaseBill().catch(() => {});
+        return;
+      }
+      await confirmPayment(verifyOnlinePay, proof);
+      toast.success('Payment received. Thank you!');
+    } catch (err) {
+      toast.error(err.unconfirmed ? 'We are confirming your payment. Please wait a minute before trying again.' : apiError(err));
+    } finally {
+      setBusy(false);
+      load();
+    }
   };
 
   const bill = data?.bill;
@@ -96,7 +86,14 @@ export default function BillPage() {
           </>
         )}
 
-        {!bill && est && (
+        {data?.receipts?.map((r) => (
+          <div key={r.id}>
+            <h2 className="receipt-title">{r.status === 'refunded' ? 'Refunded' : 'Paid'}</h2>
+            <BillView bill={r} />
+          </div>
+        ))}
+
+        {!bill && est && (est.subtotal > 0 || est.pendingCount > 0 || !data.receipts?.length) && (
           <>
             {data.locked && <div className="notice notice--ok"><Lock size={16} /> Your bill is being prepared. New orders are paused for a moment.</div>}
             {session.session.status !== 'closed' && (

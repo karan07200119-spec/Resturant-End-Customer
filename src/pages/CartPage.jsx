@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBag, StickyNote, Trash2, ClipboardList, UtensilsCrossed, Package } from 'lucide-react';
-import { placeOrder } from '../services/customerService';
+import { placeOrder, startCheckout, verifyCheckout } from '../services/customerService';
+import { openCheckout, confirmPayment } from '../utils/razorpay';
 import { useCart } from '../context/CartContext';
 import { useOrders } from '../context/OrdersContext';
 import { useMenu } from '../context/MenuContext';
@@ -56,18 +57,44 @@ export default function CartPage() {
   const tax = gstOn(cart.subtotal, taxRate);
   const total = cart.subtotal + tax;
 
+  const placed = (order) => {
+    orders.addOrder(order);
+    cart.clear();
+    tap(25);
+    setDone(order);
+  };
+
+  // Nothing is sent to the kitchen until the server has confirmed the money. The cart stays until then.
+  const payAndPlace = async (items) => {
+    const checkout = await startCheckout(items, orderType);
+    if (checkout.free) return placed(checkout.order);
+    const proof = await openCheckout(checkout, toast.error);
+    if (!proof) return toast.show('Payment not completed. Your order was not placed.');
+    try {
+      const { order } = await confirmPayment(verifyCheckout, proof);
+      if (order) return placed(order);
+    } catch (e) {
+      if (!e.unconfirmed) throw e;
+    }
+    // paid but not confirmed yet: the server finishes it on its own, so do not let the guest pay twice
+    cart.clear();
+    orders.reload(true);
+    toast.show('We are confirming your payment. Your order will appear here in a minute, or the money is refunded.', { ms: 9000 });
+    navigate(`${base}/orders`, { replace: true });
+    return undefined;
+  };
+
   const place = async () => {
     if (lock.current || !cart.count) return;
     lock.current = true;
     setPlacing(true);
+    const items = cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) }));
     try {
-      const order = await placeOrder(cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) })), orderType);
-      orders.addOrder(order);
-      cart.clear();
-      tap(25);
-      setDone(order);
+      if (menu.payFirst) await payAndPlace(items);
+      else placed(await placeOrder(items, orderType));
     } catch (e) {
-      if (e.response?.status === 422) menu.reload(true); // an item was switched off: refresh so it leaves the cart
+      // an item was switched off, or the restaurant changed when it takes payment: refresh the menu
+      if (e.response?.status === 422 || ['PAYMENT_REQUIRED', 'PAY_LATER'].includes(e.response?.data?.code)) menu.reload(true);
       toast.error(apiError(e));
     } finally {
       lock.current = false;
@@ -120,12 +147,12 @@ export default function CartPage() {
             <div className="bill__row"><span>Item total</span><span>{formatCurrency(cart.subtotal)}</span></div>
             {taxRate > 0 && <div className="bill__row"><span>GST ({taxRate}%)</span><span>{formatCurrency(tax)}</span></div>}
             <div className="bill__row bill__row--total"><span>To pay (estimate)</span><span>{formatCurrency(total)}</span></div>
-            <p className="hint">You pay at the end of your meal. The final bill is prepared by the restaurant.</p>
+            <p className="hint">{menu.payFirst ? 'You pay now and the order goes to the kitchen. If the restaurant cannot make it, your money is refunded. Offers are applied in the payment window.' : 'You pay at the end of your meal. The final bill is prepared by the restaurant.'}</p>
           </section>
 
           <div className="checkout">
             <Button size="lg" block loading={placing} disabled={!online} onClick={place}>
-              {online ? `Place order · ${formatCurrency(total)}` : 'You are offline'}
+              {!online ? 'You are offline' : menu.payFirst ? `Pay & place order · ${formatCurrency(total)}` : `Place order · ${formatCurrency(total)}`}
             </Button>
           </div>
         </div>

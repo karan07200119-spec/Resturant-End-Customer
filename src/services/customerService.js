@@ -9,6 +9,8 @@ export const placeOrder = async (items, orderType = 'dine_in') => unwrap(await a
 export const sendRequest = async (type) => unwrap(await api.post('/customer/requests', { type }));
 export const getMyBill = async () => unwrap(await api.get('/customer/bill'));
 export const startOnlinePay = async () => unwrap(await api.post('/customer/bill/pay'));
+export const startCheckout = async (items, orderType = 'dine_in') => unwrap(await api.post('/customer/checkout', { items, orderType }));
+export const verifyCheckout = async (payload) => unwrap(await api.post('/customer/checkout/verify', payload));
 export const releaseBill = async () => unwrap(await api.post('/customer/bill/release'));
 export const verifyOnlinePay = async (payload) => unwrap(await api.post('/customer/bill/verify', payload));
 export const sendFeedback = async (payload) => unwrap(await api.post('/customer/feedback', payload));

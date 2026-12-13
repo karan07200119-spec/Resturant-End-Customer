@@ -18,6 +18,17 @@ export function SessionProvider({ children }) {
     setEnded(null);
   }, []);
 
+  // staff moved the group: keep the new number; returns true only when it really changed
+  const moveTo = useCallback((table) => {
+    const cur = ref.current;
+    if (!table || !cur || cur.session.table === table) return false;
+    const next = { ...cur, session: { ...cur.session, table } };
+    sessionStore.write(next);
+    ref.current = next;
+    setSession(next);
+    return true;
+  }, []);
+
   const end = useCallback((reason, extra = {}) => {
     const prev = ref.current;
     if (!prev) return;
@@ -37,7 +48,7 @@ export function SessionProvider({ children }) {
     return () => window.removeEventListener('dine:session-lost', lost);
   }, [end]);
 
-  const value = useMemo(() => ({ session, ended, start, end, dismissEnded: () => { receiptStore.clear(); setEnded(null); } }), [session, ended, start, end]);
+  const value = useMemo(() => ({ session, ended, start, end, moveTo, dismissEnded: () => { receiptStore.clear(); setEnded(null); } }), [session, ended, start, end, moveTo]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

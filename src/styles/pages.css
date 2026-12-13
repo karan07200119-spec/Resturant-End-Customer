@@ -1643,3 +1643,28 @@
 @keyframes menu-spin {
     to { transform: rotate(360deg); }
 }
+
+.receipt-title {
+    font-size: 15px;
+    margin: 6px 0 8px;
+}
+
+.tag-paid {
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.refund-note {
+    display: block;
+    margin-top: 4px;
+}
+
+.olist--busy {
+    opacity: .5;
+    transition: opacity .2s;
+}
