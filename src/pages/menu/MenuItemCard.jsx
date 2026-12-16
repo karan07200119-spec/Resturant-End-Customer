@@ -3,7 +3,7 @@ import { AddControl } from '../../components/QtyStepper';
 import FoodMark from '../../components/FoodMark';
 import Tag from '../../components/Tag';
 import SmartImg from '../../components/SmartImg';
-import { formatCurrency } from '../../utils/format';
+import Price from '../../components/Price';
 import { hasOptions } from '../../utils/options';
 import { tap } from '../../utils/haptics';
 
@@ -20,7 +20,7 @@ export default function MenuItemCard({ item, onOpen }) {
       <div className="mi__body" role="button" tabIndex={0} onClick={open} onKeyDown={onKey}>
         <div className="mi__top"><FoodMark type={item.foodType} />{item.isCombo && <span className="tag tag--combo">Combo</span>}{item.bestSeller && <Tag kind="best" />}{item.chefsChoice && <Tag kind="chef" />}</div>
         <h3 className="mi__name">{item.name}</h3>
-        <div className="mi__price">{formatCurrency(item.price)}</div>
+        <div className="mi__price"><Price item={item} /></div>
         {item.includes?.length > 0 && <p className="mi__desc mi__incl">Includes {item.includes.join(' · ')}</p>}
         {item.servingUntil && <p className="mi__until">Served until {item.servingUntil}</p>}
         {item.description && <p className="mi__desc">{item.description}</p>}

@@ -18,7 +18,7 @@ export default function OffersStrip() {
             <BadgePercent size={20} />
             <div>
               <strong>{o.name}</strong>
-              <span>{o.description || (o.kind === 'percent' ? `${o.value}% off` : `${formatCurrency(o.value)} off`)}{o.minBill ? ` · above ${formatCurrency(o.minBill)}` : ''}</span>
+              <span>{o.description || (o.kind === 'percent' ? `${o.value}% off` : `${formatCurrency(o.value)} off`)}{o.appliesTo ? ` · on ${o.appliesTo}` : ''}{o.minBill ? ` · above ${formatCurrency(o.minBill)}` : ''}</span>
               {o.code && <em>Use code {o.code} at billing</em>}
             </div>
           </div>

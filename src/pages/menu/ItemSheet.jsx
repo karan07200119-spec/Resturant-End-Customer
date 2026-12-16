@@ -1,3 +1,4 @@
+import Price from '../../components/Price';
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import Sheet from '../../components/Sheet';
@@ -79,7 +80,7 @@ export default function ItemSheet({ item, onClose, editKey = null }) {
       {item.image && <div className="isheet__hero"><SmartImg src={item.image} width={900} alt={item.name} className="isheet__img" /></div>}
       <div className={`isheet__content ${item.image ? '' : 'isheet__content--noimg'}`}>
         <div className="mi__top"><FoodMark type={item.foodType} />{item.isCombo && <span className="tag tag--combo">Combo</span>}{item.bestSeller && <Tag kind="best" />}{item.chefsChoice && <Tag kind="chef" />}</div>
-        <div className="isheet__head"><h2>{item.name}</h2><strong>{formatCurrency(item.price)}</strong></div>
+        <div className="isheet__head"><h2>{item.name}</h2><strong><Price item={item} /></strong></div>
         {item.includes?.length > 0 && <ul className="incl">{item.includes.map((x) => <li key={x}>{x}</li>)}</ul>}
         {item.description && <p className="isheet__desc">{item.description}</p>}
 

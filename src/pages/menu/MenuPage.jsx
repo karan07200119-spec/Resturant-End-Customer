@@ -14,6 +14,7 @@ import { formatCurrency, firstName } from '../../utils/format';
 import { tap } from '../../utils/haptics';
 import MenuItemCard from './MenuItemCard';
 import OffersStrip from './OffersStrip';
+import Price from '../../components/Price';
 import ItemSheet from './ItemSheet';
 
 export default function MenuPage() {
@@ -112,7 +113,7 @@ export default function MenuPage() {
                 <SmartImg src={i.image} width={160} alt={i.name} className="pick__photo" />
                 <div className="pick__body">
                   <div className="pick__name"><FoodMark type={i.foodType} /> {i.name}</div>
-                  <strong className="pick__price">{formatCurrency(i.price)}</strong>
+                  <strong className="pick__price"><Price item={i} /></strong>
                 </div>
                 <span onClick={(e) => e.stopPropagation()}>{(i.optionGroups?.length || 0) > 0 ? <button type="button" className="add-btn add-btn--opt" onClick={() => { tap(); setOpen(i); }}>{cart.qtyOf(i.id) > 0 ? `${cart.qtyOf(i.id)} added` : 'ADD'}</button> : <AddControl qty={cart.qtyOf(i.id)} onAdd={() => { tap(); cart.add(i); }} onDec={() => cart.decrease(i.id)} />}</span>
               </div>

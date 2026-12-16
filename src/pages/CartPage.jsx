@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBag, StickyNote, Trash2, ClipboardList, UtensilsCrossed, Package } from 'lucide-react';
-import { placeOrder, startCheckout, verifyCheckout } from '../services/customerService';
+import { placeOrder, previewCart, startCheckout, verifyCheckout } from '../services/customerService';
 import { openCheckout, confirmPayment } from '../utils/razorpay';
 import { useCart } from '../context/CartContext';
 import { useOrders } from '../context/OrdersContext';
@@ -54,8 +54,22 @@ export default function CartPage() {
   const lock = useRef(false);
 
   const taxRate = session.outletInfo?.taxRate || 0;
-  const tax = gstOn(cart.subtotal, taxRate);
-  const total = cart.subtotal + tax;
+  const payloadItems = useMemo(() => cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) })), [cart.entries]);
+
+  // what the bill will really be, with any offer, from the server's own calculation
+  const [calc, setCalc] = useState(null);
+  const sig = JSON.stringify(payloadItems.map((i) => [i.menuItemId, i.qty, i.options]));
+  useEffect(() => {
+    if (!payloadItems.length) { setCalc(null); return undefined; }
+    let alive = true;
+    const t = setTimeout(() => previewCart(payloadItems).then((c) => alive && setCalc(c)).catch(() => alive && setCalc(null)), 300);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+  const fresh = calc && Math.abs(calc.subtotal - cart.subtotal) < 0.01 ? calc : null;
+  const offer = fresh?.offer;
+  const tax = fresh ? fresh.tax : gstOn(cart.subtotal, taxRate);
+  const total = fresh ? fresh.total : cart.subtotal + tax;
 
   const placed = (order) => {
     orders.addOrder(order);
@@ -88,7 +102,7 @@ export default function CartPage() {
     if (lock.current || !cart.count) return;
     lock.current = true;
     setPlacing(true);
-    const items = cart.entries.map((e) => ({ menuItemId: e.id, qty: e.qty, note: e.note || '', options: toPayload(e.picks) }));
+    const items = payloadItems;
     try {
       if (menu.payFirst) await payAndPlace(items);
       else placed(await placeOrder(items, orderType));
@@ -145,9 +159,11 @@ export default function CartPage() {
           <section className="bill">
             <h2>Bill details</h2>
             <div className="bill__row"><span>Item total</span><span>{formatCurrency(cart.subtotal)}</span></div>
+            {offer && <div className="bill__row bill__row--save"><span>Offer: {offer.name}</span><span>− {formatCurrency(offer.amount)}</span></div>}
             {taxRate > 0 && <div className="bill__row"><span>GST ({taxRate}%)</span><span>{formatCurrency(tax)}</span></div>}
-            <div className="bill__row bill__row--total"><span>To pay (estimate)</span><span>{formatCurrency(total)}</span></div>
-            <p className="hint">{menu.payFirst ? 'You pay now and the order goes to the kitchen. If the restaurant cannot make it, your money is refunded. Offers are applied in the payment window.' : 'You pay at the end of your meal. The final bill is prepared by the restaurant.'}</p>
+            <div className="bill__row bill__row--total"><span>{fresh ? 'To pay' : 'To pay (estimate)'}</span><span>{formatCurrency(total)}</span></div>
+            {offer && <p className="save-note">You save {formatCurrency(offer.amount)}</p>}
+            <p className="hint">{menu.payFirst ? 'You pay now and the order goes to the kitchen. If the restaurant cannot make it, your money is refunded.' : 'You pay at the end of your meal. The final bill is prepared by the restaurant.'}</p>
           </section>
 
           <div className="checkout">
