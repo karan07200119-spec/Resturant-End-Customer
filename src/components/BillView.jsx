@@ -27,7 +27,7 @@ export default function BillView({ bill }) {
           ))}
         </ul>
         <div className="bill__row"><span>Subtotal</span><span>{formatCurrency(bill.subtotal)}</span></div>
-        {bill.offer?.amount > 0 && <div className="bill__row"><span>Offer: {bill.offer.name}</span><span>− {formatCurrency(bill.offer.amount)}</span></div>}
+        {bill.offer?.amount > 0 && <div className="bill__row"><span>Offer: {bill.offer.name}{bill.offer.detail && <small className="offer-on">{bill.offer.detail}</small>}</span><span>− {formatCurrency(bill.offer.amount)}</span></div>}
         {bill.discount?.amount > 0 && <div className="bill__row"><span>Discount</span><span>− {formatCurrency(bill.discount.amount)}</span></div>}
         {bill.cgst > 0 && <div className="bill__row"><span>CGST ({bill.taxRate / 2}%)</span><span>{formatCurrency(bill.cgst)}</span></div>}
         {bill.sgst > 0 && <div className="bill__row"><span>SGST ({bill.taxRate / 2}%)</span><span>{formatCurrency(bill.sgst)}</span></div>}

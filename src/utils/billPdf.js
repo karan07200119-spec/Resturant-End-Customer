@@ -26,7 +26,7 @@ function render(doc, bill) {
   bill.lines.forEach((l) => row(`${l.qty} x ${l.name}`, money(l.amount ?? l.price * l.qty)));
   line();
   row('Subtotal', money(bill.subtotal));
-  if (bill.offer?.amount > 0) row(`Offer: ${bill.offer.name}`, `- ${money(bill.offer.amount)}`);
+  if (bill.offer?.amount > 0) row(`Offer: ${bill.offer.name}${bill.offer.detail ? `\n${bill.offer.detail.replace(/₹/g, 'Rs ')}` : ''}`, `- ${money(bill.offer.amount)}`);
   if (bill.discount?.amount > 0) row('Discount', `- ${money(bill.discount.amount)}`);
   if (bill.cgst > 0) row(`CGST (${bill.taxRate / 2}%)`, money(bill.cgst));
   if (bill.sgst > 0) row(`SGST (${bill.taxRate / 2}%)`, money(bill.sgst));

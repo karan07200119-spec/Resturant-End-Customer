@@ -169,7 +169,7 @@ export default function OrdersPage() {
         <section className="bill bill--card">
           <h2><Receipt size={18} /> Your bill so far</h2>
           <div className="bill__row"><span>Item total</span><span>{formatCurrency(subtotal)}</span></div>
-          {calc?.offer?.amount > 0 && <div className="bill__row bill__row--save"><span>Offer: {calc.offer.name}</span><span>− {formatCurrency(calc.offer.amount)}</span></div>}
+          {calc?.offer?.amount > 0 && <div className="bill__row bill__row--save"><span>Offer: {calc.offer.name}{calc.offer.detail && <small className="offer-on">{calc.offer.detail}</small>}</span><span>− {formatCurrency(calc.offer.amount)}</span></div>}
           {calc?.discount?.amount > 0 && <div className="bill__row bill__row--save"><span>Discount</span><span>− {formatCurrency(calc.discount.amount)}</span></div>}
           {taxRate > 0 && <div className="bill__row"><span>GST ({taxRate}%)</span><span>{formatCurrency(tax)}</span></div>}
           <div className="bill__row bill__row--total"><span>Estimated total</span><span>{formatCurrency(calc ? calc.total : subtotal + tax)}</span></div>

@@ -104,7 +104,7 @@ export default function BillPage() {
             )}
             <section className="invoice">
               <div className="bill__row"><span>Item total</span><span>{formatCurrency(est.subtotal)}</span></div>
-              {est.offer?.amount > 0 && <div className="bill__row"><span>Offer: {est.offer.name}</span><span>− {formatCurrency(est.offer.amount)}</span></div>}
+              {est.offer?.amount > 0 && <div className="bill__row"><span>Offer: {est.offer.name}{est.offer.detail && <small className="offer-on">{est.offer.detail}</small>}</span><span>− {formatCurrency(est.offer.amount)}</span></div>}
               {est.tax > 0 && <div className="bill__row"><span>GST</span><span>{formatCurrency(est.tax)}</span></div>}
               <div className="bill__row bill__row--total"><span>Estimated total</span><span>{formatCurrency(est.total)}</span></div>
             </section>

@@ -159,7 +159,7 @@ export default function CartPage() {
           <section className="bill">
             <h2>Bill details</h2>
             <div className="bill__row"><span>Item total</span><span>{formatCurrency(cart.subtotal)}</span></div>
-            {offer && <div className="bill__row bill__row--save"><span>Offer: {offer.name}</span><span>− {formatCurrency(offer.amount)}</span></div>}
+            {offer && <div className="bill__row bill__row--save"><span>Offer: {offer.name}{offer.detail && <small className="offer-on">{offer.detail}</small>}</span><span>− {formatCurrency(offer.amount)}</span></div>}
             {taxRate > 0 && <div className="bill__row"><span>GST ({taxRate}%)</span><span>{formatCurrency(tax)}</span></div>}
             <div className="bill__row bill__row--total"><span>{fresh ? 'To pay' : 'To pay (estimate)'}</span><span>{formatCurrency(total)}</span></div>
             {offer && <p className="save-note">You save {formatCurrency(offer.amount)}</p>}
