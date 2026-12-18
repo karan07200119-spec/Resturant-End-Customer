@@ -67,7 +67,7 @@ export default function MenuPage() {
       <header className="mhero">
         <div className="mhero__row">
           <div className="mhero__logo">{restaurant.logo ? <SmartImg src={restaurant.logo} width={120} alt="" /> : <span>{restaurant.name.slice(0, 1)}</span>}</div>
-          <div className="mhero__title"><h1>{restaurant.name}</h1><p><MapPin size={13} /> {outletInfo.name}{(outletInfo.address || outletInfo.city) ? ` · ${outletInfo.address || outletInfo.city}` : ''}</p></div>
+          <div className="mhero__title"><h1>{restaurant.name}</h1><p><MapPin size={13} /> {[outletInfo.name !== restaurant.name && outletInfo.name, outletInfo.address || outletInfo.city].filter(Boolean).join(' · ') || outletInfo.name}</p></div>
           <div className="table-pill"><Armchair size={15} /> {session.session.table}</div>
         </div>
         <p className="mhero__hello">{hello ? `Hi ${hello}, what are you craving?` : 'What are you craving today?'}</p>
