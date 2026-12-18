@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, Receipt, RefreshCw, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { sendRequest, cancelOrder } from '../services/customerService';
+import { sendRequest, cancelOrder, getOrders } from '../services/customerService';
 import { useOrders } from '../context/OrdersContext';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
@@ -106,7 +106,16 @@ export default function OrdersPage() {
 
   const [refreshing, setRefreshing] = useState(false);
 
-  const tax = gstOn(subtotal, taxRate);
+  // the server works out offers; asked again whenever the amount to pay changes
+  const [soFar, setSoFar] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (subtotal > 0) getOrders().then((d) => alive && setSoFar(d.soFar)).catch(() => {});
+    return () => { alive = false; };
+  }, [subtotal]);
+  const calc = soFar && Math.abs(soFar.subtotal - subtotal) < 0.01 ? soFar : null;
+  const saved = (calc?.offer?.amount || 0) + (calc?.discount?.amount || 0);
+  const tax = calc ? calc.tax : gstOn(subtotal, taxRate);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -160,9 +169,12 @@ export default function OrdersPage() {
         <section className="bill bill--card">
           <h2><Receipt size={18} /> Your bill so far</h2>
           <div className="bill__row"><span>Item total</span><span>{formatCurrency(subtotal)}</span></div>
+          {calc?.offer?.amount > 0 && <div className="bill__row bill__row--save"><span>Offer: {calc.offer.name}</span><span>− {formatCurrency(calc.offer.amount)}</span></div>}
+          {calc?.discount?.amount > 0 && <div className="bill__row bill__row--save"><span>Discount</span><span>− {formatCurrency(calc.discount.amount)}</span></div>}
           {taxRate > 0 && <div className="bill__row"><span>GST ({taxRate}%)</span><span>{formatCurrency(tax)}</span></div>}
-          <div className="bill__row bill__row--total"><span>Estimated total</span><span>{formatCurrency(subtotal + tax)}</span></div>
-          <p className="hint">Cancelled and rejected orders are not charged. Discounts, if any, are applied when the bill is prepared.</p>
+          <div className="bill__row bill__row--total"><span>Estimated total</span><span>{formatCurrency(calc ? calc.total : subtotal + tax)}</span></div>
+          {saved > 0 && <p className="save-note">You save {formatCurrency(saved)}</p>}
+          <p className="hint">Cancelled and rejected orders are not charged. The final amount is confirmed when the bill is prepared.</p>
           {asked && <div className="notice notice--ok"><CheckCircle2 size={16} /> The bill has been requested. A waiter will bring it shortly.</div>}
           <Button size="lg" block variant="dark" icon={Receipt} onClick={() => navigate(`${base}/bill`)}>View bill and pay</Button>
           {!asked && <Button size="lg" block variant="soft" loading={busy} onClick={requestBill}>Ask a waiter to bring the bill</Button>}
